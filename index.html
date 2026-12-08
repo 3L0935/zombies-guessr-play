@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zombies Guessr</title>
+<meta name="description" content="Dropped somewhere on a Treyarch zombies map. Look around, then pin where you are.">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+
+<canvas id="view"></canvas>
+<div class="tint" aria-hidden="true"></div>
+<div class="grade" aria-hidden="true"></div>
+<div class="crosshair" aria-hidden="true"></div>
+
+<!-- ============ HOME ============ -->
+<section class="screen home" id="home">
+  <div class="home-box">
+    <h1 class="title">Zombies<br><span>Guessr</span></h1>
+    <p class="lead" data-i18n="lead">You come to somewhere on a Treyarch zombies map. Look around, then pin where you stand.</p>
+    <div class="modes" id="modes" role="radiogroup" data-i18n-label="modeLabel" aria-label="Game mode">
+      <button role="radio" aria-checked="true" data-mode="static"><b data-i18n="modeStatic">Static</b><small data-i18n="modeStaticSub">Look around from where you stand</small></button>
+      <button role="radio" aria-checked="false" data-mode="free"><b data-i18n="modeFree">Move</b><small data-i18n="modeFreeSub">Walk around, the start stays marked</small></button>
+    </div>
+    <div class="pool" role="group" data-i18n-label="poolLabel" aria-label="Maps">
+      <p class="pool-k" data-i18n="poolLabel">Maps</p>
+      <div class="chips" id="poolSets"></div>
+      <div class="chips maps" id="poolMaps"></div>
+    </div>
+    <button class="cta" id="play" data-i18n="play">Play 5 rounds</button>
+    <p class="maps-line" id="mapsLine"></p>
+  </div>
+</section>
+
+<!-- ============ GAME HUD ============ -->
+<section class="screen hud" id="hud" hidden>
+  <header class="topbar">
+    <div class="stat"><span class="k" data-i18n="round">Round</span><span class="v" id="roundV">1 / 5</span></div>
+    <div class="stat"><span class="k" data-i18n="score">Score</span><span class="v" id="scoreV">0</span></div>
+    <div class="stat free-only"><span class="k" data-i18n="fromStart">From start</span><span class="v" id="fromV">0 m</span></div>
+    <button class="ghost free-only" id="backBtn" data-i18n="back">Back to start</button>
+    <button class="ghost" id="quit" data-i18n="quit">Quit</button>
+  </header>
+
+  <p class="hint" id="hint" data-i18n="hint">Drag to look around, scroll to zoom</p>
+
+  <div class="pad free-only" aria-hidden="false">
+    <button data-hold="f" data-i18n-label="fwd" aria-label="Forward"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11 8 5l5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button data-hold="b" data-i18n-label="bwd" aria-label="Back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5l5 6 5-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  </div>
+
+  <aside class="guess" id="guess">
+    <div class="guess-head">
+      <div class="picker" id="picker">
+        <button class="picker-btn" id="pickerBtn" aria-haspopup="listbox" aria-expanded="false">
+          <span id="pickerLabel">—</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+        <ul class="picker-list" id="pickerList" role="listbox" hidden></ul>
+      </div>
+      <div class="floors" id="floors" role="tablist"></div>
+    </div>
+    <div class="minimap" id="minimap">
+      <div class="mm-inner" id="mmInner">
+        <img id="mmImg" alt="" draggable="false">
+        <svg class="mm-overlay" id="mmOverlay"></svg>
+      </div>
+    </div>
+    <button class="cta guess-btn" id="guessBtn" disabled data-i18n="placePin">Place your pin on the map</button>
+  </aside>
+
+  <div class="loading" id="loading" hidden>
+    <p class="loading-t" data-i18n="loading">Loading the map</p>
+    <div class="bar"><i id="loadBar"></i></div>
+  </div>
+</section>
+
+<!-- ============ ROUND RESULT ============ -->
+<section class="screen result" id="result" hidden>
+  <div class="result-box">
+    <div class="result-map">
+      <div class="minimap big"><div class="mm-inner"><img id="resImg" alt=""><svg class="mm-overlay" id="resOverlay"></svg></div></div>
+      <div class="floors small" id="resFloors"></div>
+    </div>
+    <div class="result-side">
+      <p class="res-pts"><span id="resPts">0</span><small>/ 5000</small></p>
+      <p class="res-line" id="resLine"></p>
+      <p class="res-where" id="resWhere"></p>
+      <button class="cta" id="nextBtn" data-i18n="next">Next round</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ END ============ -->
+<section class="screen end" id="end" hidden>
+  <div class="end-box">
+    <p class="end-k" data-i18n="final">Final score</p>
+    <p class="end-pts"><span id="endPts">0</span><small>/ 25000</small></p>
+    <ol class="end-list" id="endList"></ol>
+    <button class="cta" id="againBtn" data-i18n="again">Play again</button>
+  </div>
+</section>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

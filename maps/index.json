@@ -1,0 +1,510 @@
+[
+  {
+    "id": "zm_prototype",
+    "name": "Nacht der Untoten",
+    "game": "BO3",
+    "origin": "World at War",
+    "atmo": {
+      "background": "#62a0ea",
+      "fog": [
+        "#62a0ea",
+        0.008
+      ],
+      "hemi": [
+        "#8193b3",
+        "#3a332b",
+        1.95
+      ],
+      "key": [
+        "#a9bde3",
+        2.81,
+        [
+          0.6,
+          0.55,
+          -0.5
+        ]
+      ],
+      "useSun": false,
+      "exposure": 1.02,
+      "lights": 15.4,
+      "grade": [
+        1,
+        0.98,
+        1.14
+      ],
+      "tint": [
+        "#1c2f50",
+        0.71,
+        "soft-light"
+      ],
+      "glow": 3.2,
+      "bloom": 0.19,
+      "halos": 0.23
+    },
+    "bake": {
+      "sky": "#3b4a66",
+      "skyI": 0.35,
+      "sun": 3.5,
+      "light": 1,
+      "bounce": 0.5,
+      "target": 1.5,
+      "rays": 24,
+      "maxEdge": 0.9,
+      "floorColor": "#39404d",
+      "sunColor": "#a9bde0",
+      "sunDir": "sky",
+      "range": 1.5
+    },
+    "sky": {
+      "yaw": 180,
+      "flip": false,
+      "boost": 0.95
+    },
+    "districts": [
+      {
+        "match": "start",
+        "name": "Start Room"
+      },
+      {
+        "match": "box",
+        "name": "Help Room"
+      },
+      {
+        "match": "upstairs",
+        "name": "Upstairs"
+      }
+    ]
+  },
+  {
+    "id": "zm_transit",
+    "name": "TranZit",
+    "game": "BO2",
+    "origin": "Black Ops II",
+    "atmo": {
+      "background": "#5a4630",
+      "fog": [
+        "#5a4630",
+        0.03
+      ],
+      "hemi": [
+        "#7a6646",
+        "#1a140c",
+        1.6
+      ],
+      "key": [
+        "#c9a66b",
+        0.9,
+        [
+          0.3,
+          1,
+          0.2
+        ]
+      ],
+      "useSun": false,
+      "sky": true,
+      "exposure": 1.0,
+      "lights": 4,
+      "grade": [
+        0.9,
+        1.05,
+        1.0
+      ],
+      "tint": [
+        "#7a5424",
+        0.18,
+        "soft-light"
+      ],
+      "glow": 1.5,
+      "bloom": 0.5,
+      "halos": 1.0
+    },
+    "zones": [
+      {
+        "match": "tunnel",
+        "atmo": {
+          "fog": [
+            "#1b2028",
+            0.06
+          ],
+          "tint": [
+            "#2c4766",
+            0.25,
+            "soft-light"
+          ],
+          "background": "#151a20"
+        }
+      }
+    ],
+    "bake": {
+      "sky": "#8a6a42",
+      "skyI": 3.2,
+      "sun": 0.7,
+      "light": 1,
+      "bounce": 0.5,
+      "target": 1.5,
+      "rays": 20,
+      "maxEdge": 1.5,
+      "floorColor": "#5a4a34",
+      "sunColor": "#d9a865",
+      "range": 1.3
+    },
+    "sky": {
+      "yaw": 0,
+      "flip": false,
+      "boost": 1.0,
+      "haze": 0.5
+    },
+    "districts": [
+      {
+        "match": "cornfield_prototype",
+        "name": "Nacht"
+      },
+      {
+        "match": "bus_stop|station_ext|zone_pri",
+        "name": "Bus Depot"
+      },
+      {
+        "match": "tunnel",
+        "name": "Tunnel"
+      },
+      {
+        "match": "zone_din|zone_gar|zone_gas|diner",
+        "name": "Diner"
+      },
+      {
+        "match": "zone_far|zone_brn|farm",
+        "name": "Farm"
+      },
+      {
+        "match": "zone_pow|zone_prr|zone_pcr|pow_ext",
+        "name": "Power Station"
+      },
+      {
+        "match": "zone_tow|town|zone_ban|zone_bar|zone_tbu",
+        "name": "Town"
+      },
+      {
+        "match": "cornfield",
+        "name": "Cornfield"
+      },
+      {
+        "match": "bridge",
+        "name": "Bridge"
+      },
+      {
+        "match": "forest",
+        "name": "Forest"
+      },
+      {
+        "match": ".",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": "zm_theater",
+    "name": "Kino der Toten",
+    "game": "BO3",
+    "origin": "Black Ops",
+    "atmo": {
+      "background": "#8e98a6",
+      "fog": [
+        "#8e98a6",
+        0.012
+      ],
+      "hemi": [
+        "#a07a5a",
+        "#24160f",
+        1.5
+      ],
+      "key": [
+        "#9fb0d0",
+        0.8,
+        [
+          0.4,
+          1,
+          0.3
+        ]
+      ],
+      "useSun": false,
+      "exposure": 1.0,
+      "lights": 7,
+      "grade": [
+        0.95,
+        1.05,
+        1.0
+      ],
+      "tint": [
+        "#6a5040",
+        0.12,
+        "soft-light"
+      ],
+      "glow": 1.5,
+      "bloom": 0.5,
+      "halos": 0.5
+    },
+    "zones": [
+      {
+        "match": "alley|crematorium|start",
+        "atmo": {
+          "fog": [
+            "#7d8794",
+            0.015
+          ],
+          "tint": [
+            "#4a5668",
+            0.15,
+            "soft-light"
+          ],
+          "background": "#7d8794"
+        }
+      }
+    ],
+    "bake": {
+      "sky": "#9aa8bb",
+      "skyI": 2.6,
+      "sun": 3.2,
+      "light": 1,
+      "bounce": 0.6,
+      "target": 1.5,
+      "rays": 20,
+      "maxEdge": 1.2,
+      "floorColor": "#6a5c50",
+      "sunColor": "#fff0d8",
+      "sunDir": "sky",
+      "range": 1.5,
+      "subdivBudget": 1200000
+    },
+    "sky": {
+      "yaw": 180,
+      "flip": false
+    },
+    "districts": [
+      {
+        "match": "foyer",
+        "name": "Lobby"
+      },
+      {
+        "match": "theater_zone",
+        "name": "Theater"
+      },
+      {
+        "match": "stage",
+        "name": "Stage"
+      },
+      {
+        "match": "dressing",
+        "name": "Dressing Room"
+      },
+      {
+        "match": "dining",
+        "name": "Dining Room"
+      },
+      {
+        "match": "alley",
+        "name": "Alley"
+      },
+      {
+        "match": "crematorium",
+        "name": "Crematorium"
+      },
+      {
+        "match": "west_balcony",
+        "name": "Balcony"
+      },
+      {
+        "match": "vip",
+        "name": "VIP Room"
+      }
+    ]
+  },
+  {
+    "id": "zm_factory",
+    "name": "The Giant",
+    "game": "BO3",
+    "origin": "World at War",
+    "atmo": {
+      "background": "#3a4658",
+      "fog": [
+        "#3a4658",
+        0.014
+      ],
+      "hemi": [
+        "#5d7394",
+        "#1b1612",
+        0.9
+      ],
+      "key": [
+        "#9fb4d8",
+        1.0,
+        [
+          0.35,
+          1,
+          0.45
+        ]
+      ],
+      "useSun": false,
+      "exposure": 1.0,
+      "lights": 8,
+      "grade": [
+        0.92,
+        1.05,
+        1.0
+      ],
+      "tint": [
+        "#2c3a52",
+        0.1,
+        "soft-light"
+      ],
+      "glow": 1.5,
+      "bloom": 0.5,
+      "halos": 0.5
+    },
+    "bake": {
+      "sky": "#3b4a66",
+      "skyI": 0.35,
+      "sun": 1.6,
+      "light": 1,
+      "bounce": 0.5,
+      "target": 1.5,
+      "rays": 22,
+      "maxEdge": 1.0,
+      "floorColor": "#3a3d44",
+      "sunColor": "#a9bde0",
+      "sunDir": "sky",
+      "range": 1.5,
+      "subdivBudget": 1500000
+    },
+    "sky": {
+      "yaw": 180,
+      "flip": false
+    },
+    "districts": [
+      {
+        "match": "receiver",
+        "name": "Mainframe"
+      },
+      {
+        "match": "tp_east",
+        "name": "Teleporter East"
+      },
+      {
+        "match": "tp_south",
+        "name": "Teleporter South"
+      },
+      {
+        "match": "tp_west",
+        "name": "Teleporter West"
+      },
+      {
+        "match": "warehouse",
+        "name": "Warehouse"
+      },
+      {
+        "match": "bridge",
+        "name": "Catwalk"
+      },
+      {
+        "match": "outside",
+        "name": "Courtyard"
+      },
+      {
+        "match": ".",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": "zm_zod",
+    "name": "Shadows of Evil",
+    "game": "BO3",
+    "origin": "Black Ops III",
+    "wip": true,
+    "atmo": {
+      "background": "#1b2030",
+      "fog": [
+        "#1b2030",
+        0.018
+      ],
+      "hemi": [
+        "#5a6a90",
+        "#15121a",
+        1.2
+      ],
+      "key": [
+        "#8fa2d0",
+        0.7,
+        [
+          0.3,
+          1,
+          0.4
+        ]
+      ],
+      "useSun": false,
+      "exposure": 1.0,
+      "lights": 8,
+      "grade": [
+        0.95,
+        1.08,
+        1.0
+      ],
+      "tint": [
+        "#2a3550",
+        0.12,
+        "soft-light"
+      ],
+      "glow": 1.6,
+      "bloom": 0.55,
+      "halos": 0.6
+    },
+    "bake": {
+      "sky": "#2c3650",
+      "skyI": 0.6,
+      "sun": 2.5,
+      "light": 1,
+      "bounce": 0.5,
+      "target": 1.5,
+      "rays": 20,
+      "maxEdge": 1.2,
+      "floorColor": "#2a2a33",
+      "sunColor": "#a9bde0",
+      "sunDir": "sky",
+      "range": 1.5,
+      "subdivBudget": 1500000
+    },
+    "sky": {
+      "yaw": 180,
+      "flip": false
+    },
+    "districts": [
+      {
+        "match": "subway",
+        "name": "The Rift"
+      },
+      {
+        "match": "canal",
+        "name": "Canals"
+      },
+      {
+        "match": "theater",
+        "name": "Footlight"
+      },
+      {
+        "match": "slums",
+        "name": "Waterfront"
+      },
+      {
+        "match": "junction",
+        "name": "Junction"
+      },
+      {
+        "match": "start",
+        "name": "Nero's Landing"
+      },
+      {
+        "match": ".",
+        "name": null
+      }
+    ]
+  }
+]
