@@ -39,7 +39,15 @@
       ],
       "glow": 3.2,
       "bloom": 0.19,
-      "halos": 0.23
+      "halos": 0.23,
+      "tone": {
+        "exposure": 1.202,
+        "gamma": 0.819,
+        "sat": 1.106,
+        "warm": 0.173,
+        "green": 0.047,
+        "lift": 0.024
+      }
     },
     "bake": {
       "sky": "#3b4a66",
@@ -84,7 +92,7 @@
       "background": "#5a4630",
       "fog": [
         "#5a4630",
-        0.03
+        0.045
       ],
       "hemi": [
         "#7a6646",
@@ -116,7 +124,15 @@
       ],
       "glow": 1.5,
       "bloom": 0.5,
-      "halos": 1.0
+      "halos": 1.0,
+      "tone": {
+        "exposure": 2.413,
+        "gamma": 1.127,
+        "sat": 0.874,
+        "warm": -0.232,
+        "green": -0.018,
+        "lift": 0.041
+      }
     },
     "zones": [
       {
@@ -241,7 +257,15 @@
       ],
       "glow": 1.5,
       "bloom": 0.5,
-      "halos": 0.5
+      "halos": 0.5,
+      "tone_fit": {
+        "exposure": 1.6,
+        "gamma": 0.842,
+        "sat": 0.73,
+        "warm": -0.161,
+        "green": 0.05,
+        "lift": 0.059
+      }
     },
     "zones": [
       {
@@ -358,12 +382,20 @@
       ],
       "glow": 1.5,
       "bloom": 0.5,
-      "halos": 0.5
+      "halos": 0.5,
+      "tone": {
+        "exposure": 1.471,
+        "gamma": 0.747,
+        "sat": 1.15,
+        "warm": -0.158,
+        "green": 0.102,
+        "lift": 0.069
+      }
     },
     "bake": {
       "sky": "#3b4a66",
-      "skyI": 0.35,
-      "sun": 1.6,
+      "skyI": 0.45,
+      "sun": 2.4,
       "light": 1,
       "bounce": 0.5,
       "target": 1.5,

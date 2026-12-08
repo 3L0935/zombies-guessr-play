@@ -66,7 +66,7 @@ const mode = { v: localStorage.getItem('zg-mode') === 'free' ? 'free' : 'static'
 const held = new Set();                  // movement keys / touch buttons held down
 const holo = Walk.makeHologram();
 scene.add(holo);
-if (new URLSearchParams(location.search).has('debug')) window.__zg = { THREE, scene, get walk() { return walk }, held, mode, camera, get game() { return game }, holo, look, setDirty: () => (dirty = true), walkTo: (x, y) => walkToScreen(x, y) };
+if (new URLSearchParams(location.search).has('debug')) window.__zg = { THREE, scene, renderer, get walk() { return walk }, held, mode, camera, get game() { return game }, holo, look, setDirty: () => (dirty = true), walkTo: (x, y) => walkToScreen(x, y) };
 const walk = { entry: null, nav: null, pos: new THREE.Vector3(), lit: new THREE.Vector3(), zone: null, info: null };
 
 function resize() {
@@ -94,6 +94,11 @@ function frame(now) {
     camera.fov = look.fov;
     camera.updateProjectionMatrix();
     scene.userData.sky.position.copy(camera.position);
+    // the shown map: skip what is off screen or too small to see from here
+    const shown = scene.children.find(c => c.userData.mapRoot);
+    if (shown && shown.userData.entry && camera.position.distanceToSquared(shown.userData.culledAt ||= new THREE.Vector3(1e9, 0, 0)) > 0.25) {
+      W.cull(shown.userData.entry, camera.position); shown.userData.culledAt.copy(camera.position);
+    }
     composer.render();
     dirty = false;
   }
@@ -539,8 +544,20 @@ async function startRound() {
   }
   for (const c of [...scene.children]) if (c.userData.mapRoot) scene.remove(c);
   entry.root.userData.mapRoot = true;
+  entry.root.userData.entry = entry; entry.root.userData.culledAt = null;
   scene.add(entry.root);
-  r.spot = W.randomSpawn(entry);
+  // a map can come back in the same game: pop far from (and if possible in another zone than) the
+  // spots already played on it
+  const before = game.rounds.slice(0, game.i).filter(o => o.map === r.map && o.spot).map(o => o.spot);
+  let best = null, bestScore = -1;
+  for (let k = 0; k < 80; k++) {
+    const s = W.randomSpawn(entry);
+    const d = before.length ? Math.min(...before.map(b => Math.hypot(b.x - s.x, b.y - s.y, b.z - s.z))) : 1e9;
+    const score = Math.min(d, 60) + (before.some(b => b.zone && b.zone === s.zone) ? 0 : 40);
+    if (score > bestScore) { best = s; bestScore = score }
+    if (score >= 100) break;
+  }
+  r.spot = best;
   camera.position.set(r.spot.x, r.spot.y + W.EYE, r.spot.z);
   walk.info = game.maps.find(m => m.id === r.map);
   entry.info = walk.info;
@@ -709,6 +726,7 @@ buildPicker();
 W.loadMap(game.maps[0].id).then(entry => {
   if (!$('#home').hidden) {
     entry.root.userData.mapRoot = true;
+    entry.root.userData.entry = entry; entry.root.userData.culledAt = null;
     scene.add(entry.root);
     const s = W.randomSpawn(entry);
     camera.position.set(s.x, s.y + W.EYE, s.z);

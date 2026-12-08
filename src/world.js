@@ -7,6 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 export const EYE = 1.52;          // BO3 standing view height (60 in) in metres
 
@@ -39,7 +40,8 @@ export function makeRenderer(canvas) {
 // ground bounce, a moon/sun key with shadows) plus the map's own placed lights: only the few
 // that reach the spawn are turned on, which keeps the shader cheap.
 const q = new URLSearchParams(location.search);
-const tune = { lk: +(q.get('lk') || 1), lg: +(q.get('lg') || 0.5), ao: q.get('ao') === '1', bake: q.get('bake') !== '0' };
+const tune = { lk: +(q.get('lk') || 1), lg: +(q.get('lg') || 0.5), ao: q.get('ao') === '1', bake: q.get('bake') !== '0',
+  cull: q.get('cull') === '0' ? 0 : +(q.get('cull') || 0.02) };
 
 // lights: base candela of a median map light; grade: CSS colour grade of the 3D canvas
 // ([saturate, contrast, brightness]) and a tint laid over it ([colour, opacity, blend mode]).
@@ -91,10 +93,31 @@ export function applyAtmo(scene, renderer, atmo = {}) {
   scene.userData.atmo = a;
   if (scene.userData.glowMats) for (const m of scene.userData.glowMats) m.emissiveIntensity = a.glow * m.userData.glow;
   if (scene.userData.bloom) scene.userData.bloom.strength = a.bloom;
-  const [sat, con, bri] = a.grade;
+  // a fitted tone (atmo.tone) replaces the CSS grade; ?tone=0 shows the plain render (for fitting)
+  const plain = new URLSearchParams(location.search).get('tone') === '0';
+  const tone = plain ? null : a.tone;
+  const g = scene.userData.grade?.uniforms;
+  if (g) {
+    const t = { exposure: 1, gamma: 1, sat: 1, warm: 0, green: 0, lift: 0, ...(tone || {}) };
+    // exposure brightens the surfaces only (below): applied on the image, it multiplied the glow
+    // cards, halos and bloom too (TranZit x5.5: flat cream cards, white blobs)
+    g.exposure.value = 1; g.gamma.value = t.gamma; g.sat.value = t.sat; g.lift.value = t.lift;
+    // white balance around unit luminance
+    const b = [1 + t.warm - t.green / 2, 1 + t.green, 1 - t.warm - t.green / 2];
+    const l = 0.2126 * b[0] + 0.7152 * b[1] + 0.0722 * b[2];
+    g.bal.value.set(b[0] / l, b[1] / l, b[2] / l);
+  }
+  const gain = tone?.exposure ?? 1;
+  scene.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material])
+      if (m.userData.surface) m.color.copy(m.userData.base).multiplyScalar(gain);
+  });
+  const [sat, con, bri] = tone || plain || !a.grade ? [1, 1, 1] : a.grade;
   renderer.domElement.style.filter = `saturate(${sat}) contrast(${con}) brightness(${bri})`;
   const tint = document.querySelector('.tint');
-  if (tint) { tint.style.background = a.tint[0]; tint.style.opacity = a.tint[1]; tint.style.mixBlendMode = a.tint[2] }
+  // the fitted tone already carries the map's colour: no tint overlay on top of it
+  if (tint) { tint.style.background = a.tint[0]; tint.style.opacity = tone || plain ? 0 : a.tint[1]; tint.style.mixBlendMode = a.tint[2] }
 }
 
 // Put the map's own lights that matter around `at` (metres, glTF frame) into the scene.
@@ -240,10 +263,34 @@ export function makeComposer(renderer, scene, camera) {
     ao.blendIntensity = 0.9;
     composer.addPass(ao);
   }
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.5, 0.92);
+  // threshold above the surfaces' roll-off (0.92): only emissive glow blooms
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.5, 1.0);
   composer.addPass(bloom);
   scene.userData.bloom = bloom;
   composer.addPass(new OutputPass());
+  // final grade, fitted per map on the game's own screenshots (tools/fit_tone.py, maps/index.json
+  // atmo.tone). The same maths as fit_tone.py's apply(): keep both in step.
+  const grade = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, exposure: { value: 1 }, gamma: { value: 1 }, sat: { value: 1 },
+      bal: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure, gamma, sat, lift; uniform vec3 bal; varying vec2 vUv;
+      vec3 toLin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(0.04045, s)); }
+      vec3 toSrgb(vec3 l) { return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, l)); }
+      void main() {
+        vec4 t = texture2D(tDiffuse, vUv);
+        vec3 c = toLin(clamp(t.rgb, 0.0, 1.0)) * exposure;
+        const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+        float L = max(dot(c, W), 1e-5);
+        c *= pow(L, gamma - 1.0);
+        float L2 = dot(c, W);
+        c = max(mix(vec3(L2), c, sat), 0.0) * bal;
+        vec3 s = toSrgb(clamp(c, 0.0, 1.0));
+        gl_FragColor = vec4(s * (1.0 - lift) + lift, t.a);
+      }`,
+  });
+  composer.addPass(grade);
+  scene.userData.grade = grade;
   return composer;
 }
 
@@ -293,7 +340,9 @@ export async function loadMap(id, onProgress) {
       const n = m.name || '';
       if (/atmos_glow|glow_fire/.test(n)) {              // fake light shafts / fire glow cards
         m.transparent = true; m.depthWrite = false; m.blending = THREE.AdditiveBlending;
-        m.emissive = new THREE.Color(1, 1, 1); m.emissiveMap = m.map; m.userData.glow = 0.6; glowMats.push(m);
+        // the game multiplies them by their vertex colour (~0.2 on TranZit's): at full strength they
+        // read as flat cream cards floating over the lava
+        m.emissive = new THREE.Color(1, 1, 1); m.emissiveMap = m.map; m.userData.glow = 0.15; glowMats.push(m);
         o.castShadow = false;
       } else if (/lava_molten|lava_cooling/.test(n)) {
         // the colour map is the cooling rock (dark crust, orange cracks): the cracks glow
@@ -333,7 +382,8 @@ export async function loadMap(id, onProgress) {
   // spawn triangles, area-weighted cumulative table
   let acc = 0;
   const cum = meta.spawns.map(s => (acc += s.a));
-  const entry = { id, meta, root, cum, total: acc, skyMeshes, glowMats };
+  const cull = setupCulling(root);
+  const entry = { id, meta, root, cum, total: acc, skyMeshes, glowMats, cull };
   cache.set(id, entry);
   return entry;
 }
@@ -364,6 +414,77 @@ export function makeSky(map, boost) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
   m.renderOrder = -10; m.frustumCulled = false;
   return m;
+}
+
+// Draw only what can be seen at a useful size: an object of radius r is drawn while
+// r / distance > tune.cull (?cull=, 0 = off; 0.02: a 0.3 m cup vanishes past ~15 m, a wall never;
+// Kino: draw calls -43 %, triangles -36 %, no visible difference).
+// Instanced props keep ONE draw call per mesh: cull() packs the instances still worth drawing at
+// the front of the instance buffers and sets the count (splitting them into cells cost more draw
+// calls than it saved); a mesh left with none is not drawn at all.
+function setupCulling(root) {
+  const list = [];
+  if (!tune.cull) return list;
+  const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
+  root.updateWorldMatrix(true, true);
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const r0 = g.boundingSphere.radius;
+    if (!o.isInstancedMesh) {
+      v.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
+      const r = r0 * o.matrixWorld.getMaxScaleOnAxis();
+      list.push({ o, x: v.x, y: v.y, z: v.z, ext: r, size: r });
+      return;
+    }
+    const n = o.count, P = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      o.getMatrixAt(i, m4); m4.premultiply(o.matrixWorld);
+      v.copy(g.boundingSphere.center).applyMatrix4(m4);
+      const r = r0 * sc.setFromMatrixScale(m4).x;
+      P.set([v.x, v.y, v.z, r], i * 4);
+    }
+    // the per-instance buffers and their full copies
+    const bufs = [o.instanceMatrix, ...(o.instanceColor ? [o.instanceColor] : []),
+      ...Object.values(g.attributes).filter(a => a.isInstancedBufferAttribute)];
+    const src = bufs.map(a => a.array.slice());
+    o.frustumCulled = true;                       // on the bounds of the instances shown (cull)
+    o.boundingSphere = new THREE.Sphere();
+    list.push({ o, inst: { n, P, bufs, src, shown: n } });
+  });
+  return list;
+}
+
+export function cull(entry, pos) {
+  const k = tune.cull;
+  for (const c of entry.cull) {
+    if (!c.inst) {
+      const d = Math.max(0.1, Math.hypot(c.x - pos.x, c.y - pos.y, c.z - pos.z) - c.ext);
+      c.o.visible = c.size / d > k;
+      continue;
+    }
+    const { n, P, bufs, src } = c.inst;
+    let j = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const x = P[i * 4], y = P[i * 4 + 1], z = P[i * 4 + 2], r = P[i * 4 + 3];
+      const d = Math.max(0.1, Math.hypot(x - pos.x, y - pos.y, z - pos.z) - r);
+      if (r / d <= k) continue;
+      x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); z0 = Math.min(z0, z - r);
+      x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); z1 = Math.max(z1, z + r);
+      if (j !== i) bufs.forEach((a, b) => { const w = a.itemSize; a.array.set(src[b].subarray(i * w, i * w + w), j * w) });
+      else if (c.inst.shown !== n) bufs.forEach((a, b) => { const w = a.itemSize; a.array.set(src[b].subarray(i * w, i * w + w), j * w) });
+      j++;
+    }
+    c.o.count = j; c.o.visible = j > 0; c.inst.shown = j;
+    // bounds of what is shown, in the mesh's space (instance positions are world: undo the root)
+    if (j) {
+      const s = c.o.boundingSphere, inv = c.inst.inv ||= c.o.matrixWorld.clone().invert();
+      s.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).applyMatrix4(inv);
+      s.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 / Math.max(1e-6, c.o.matrixWorld.getMaxScaleOnAxis());
+    }
+    if (j) for (const a of bufs) { a.clearUpdateRanges(); a.addUpdateRange(0, j * a.itemSize); a.needsUpdate = true }
+  }
 }
 
 // Baked maps: the light lives in the vertex / instance colours (stored / scale), so surfaces are
@@ -400,7 +521,11 @@ function useBake(root, baked, glowMats) {
         // BO3 reveal blends: the layer shows where its grey mask is above 1 - vertex alpha
         const reveal = m.userData.reveal && m.aoMap && b.vertexColors ? m.aoMap : null;
         for (const t of lmaps) if (t && t.colorSpace !== THREE.SRGBColorSpace) { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true }
-        if (cube || layers || reveal) {
+        // lit surfaces: the map's exposure (atmo.tone) scales their colour, and a soft roll-off keeps
+        // them under the bloom threshold: only real lights bloom, not white snow or a hot wall
+        const surf = !m.userData.emissive && m.blending !== THREE.MultiplyBlending;
+        if (surf) { b.userData.base = b.color.clone(); b.userData.surface = true }
+        if (cube || layers || reveal || surf) {
           b.onBeforeCompile = sh => {
             let vd = '', vb = '', fd = '', fb = '', fc = '';
             if (reveal) {
@@ -434,8 +559,13 @@ function useBake(root, baked, glowMats) {
             if (fb || fc) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + fd)
               .replace('#include <map_fragment>', '#include <map_fragment>\n' + fb)
               .replace('#include <color_fragment>', '#include <color_fragment>\n' + fc);
+            if (surf) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{
+                float mx = max(max(outgoingLight.r, outgoingLight.g), outgoingLight.b);
+                if (mx > 0.7) outgoingLight *= (0.7 + 0.22 * (1.0 - exp(-(mx - 0.7) / 0.22))) / mx;
+              }
+              #include <opaque_fragment>`);
           };
-          b.customProgramCacheKey = () => `bake${cube ? 'C' : ''}${layers ? layers.join('') : ''}${reveal ? 'R' : ''}`;
+          b.customProgramCacheKey = () => `bake${cube ? 'C' : ''}${layers ? layers.join('') : ''}${reveal ? 'R' : ''}${surf ? 'S' : ''}`;
         }
         cache.set(key, b);
       }
