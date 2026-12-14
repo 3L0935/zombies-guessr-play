@@ -61,7 +61,11 @@
       "floorColor": "#39404d",
       "sunColor": "#a9bde0",
       "sunDir": "sky",
-      "range": 1.5
+      "range": 1.5,
+      "game": {
+        "gameTarget": 0.1,
+        "sun": 1.5
+      }
     },
     "sky": {
       "yaw": 180,
@@ -215,7 +219,8 @@
         "match": ".",
         "name": null
       }
-    ]
+    ],
+    "perkMatch": "zclassic_perks_transit"
   },
   {
     "id": "zm_theater",
@@ -405,7 +410,11 @@
       "sunColor": "#a9bde0",
       "sunDir": "sky",
       "range": 1.5,
-      "subdivBudget": 1500000
+      "subdivBudget": 1500000,
+      "game": {
+        "gameTarget": 0.1,
+        "sun": 1.5
+      }
     },
     "sky": {
       "yaw": 180,

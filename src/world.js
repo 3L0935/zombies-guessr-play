@@ -13,7 +13,6 @@ export const EYE = 1.52;          // BO3 standing view height (60 in) in metres
 
 export const paths = { base: '' };   // site root, relative to the page
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 
 export async function fetchJSON(url) {
@@ -327,7 +326,32 @@ function litColour(m, n) {
 export async function loadMap(id, onProgress) {
   if (cache.has(id)) return cache.get(id);
   const meta = await fetchJSON(`${paths.base}maps/${id}.json`);
-  const gltf = await loader.loadAsync(`${paths.base}maps/${id}.glb`, e => onProgress?.(e.total ? e.loaded / e.total : 0));
+  // maps/<id>.gltf + .bin; textures shared between maps in maps/tex/<hash>.webp (the browser
+  // caches them once). Kino has ~2000 of them: left to GLTFLoader they are all requested at once
+  // and hundreds fail (white surfaces). Fetch them first, 12 at a time with retries, and hand the
+  // loader blob URLs. Progress: textures (85 %), then the geometry.
+  const base = `${paths.base}maps/`;
+  const json = await (await fetch(`${base}${id}.gltf`)).json();
+  const uris = [...new Set((json.images || []).map(im => im.uri).filter(Boolean))];
+  const blobs = new Map();
+  let done = 0;
+  const one = async uri => {
+    for (let k = 0; k < 4; k++) {
+      try {
+        const r = await fetch(base + uri);
+        if (r.ok) { blobs.set(uri, URL.createObjectURL(await r.blob())); break }
+      } catch { /* retry */ }
+      await new Promise(res => setTimeout(res, 300 * (k + 1)));
+    }
+    onProgress?.(0.85 * ++done / uris.length);
+  };
+  const queue = [...uris];
+  await Promise.all([...Array(12)].map(async () => { while (queue.length) await one(queue.shift()) }));
+  const mgr = new THREE.LoadingManager();
+  mgr.setURLModifier(url => { const k = url.slice(url.indexOf('tex/')); return url.includes('tex/') && blobs.has(k) ? blobs.get(k) : url });
+  const gltf = await new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder).parseAsync(JSON.stringify(json), base);
+  for (const u of blobs.values()) URL.revokeObjectURL(u);
+  onProgress?.(1);
   const root = gltf.scene;
   const skyMeshes = [], glowMats = [];
   root.traverse(o => {
