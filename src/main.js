@@ -1,8 +1,8 @@
 // Zombies Guessr: solo, 5 rounds. Pop on a map, look around, pin where you are.
 import * as THREE from 'three';
-import * as W from './world.js';
-import { mountTuner } from './tune.js';
-import * as Walk from './walk.js';
+import * as W from './world.js?v=d426a23-2612141802';
+import { mountTuner } from './tune.js?v=d426a23-2612141802';
+import * as Walk from './walk.js?v=d426a23-2612141802';
 
 const $ = s => document.querySelector(s);
 const ROUNDS = 5;
@@ -545,7 +545,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.class
 
 async function paintGuess() {
   const m = await meta(pick.map);
-  guessMap.show(m.minimap.images[pick.floor], rectAspect(m), floorLabels(m, pick.floor));
+  guessMap.show(W.bust(m.minimap.images[pick.floor]), rectAspect(m), floorLabels(m, pick.floor));
   guessMap.setPins(pick.u == null ? [] : [{ u: pick.u, v: pick.v, color: '#f2e6cf' }]);
   const ok = pick.u != null;
   const btn = $('#guessBtn');
@@ -662,7 +662,7 @@ function showResult(r, truth, wrongFloor) {
   $('#resWhere').textContent = t('youWere', info.name, `${info.game}${info.origin !== info.game ? ', ' + info.origin : ''}`);
   $('#nextBtn').textContent = game.i + 1 < ROUNDS ? t('next') : t('results');
   const paint = floor => {
-    resMap.show(truth.minimap.images[floor], rectAspect(truth), floorLabels(truth, floor));
+    resMap.show(W.bust(truth.minimap.images[floor]), rectAspect(truth), floorLabels(truth, floor));
     const [tu, tv] = worldToUV(truth, r.spot.x, r.spot.z);
     const pins = [{ u: tu, v: tv, color: '#a3e05a', faded: floor !== r.spot.floor }];
     if (r.guess.map === r.map) {

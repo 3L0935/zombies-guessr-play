@@ -13,10 +13,16 @@ export const EYE = 1.52;          // BO3 standing view height (60 in) in metres
 
 export const paths = { base: '' };   // site root, relative to the page
 
+// Cache busting: the published site loads its modules as world.js?v=<commit> (tools/deploy.sh
+// stamps them). Map data carries the same stamp, so after a publish a browser never mixes new
+// code with stale cached files. Shared textures are named by content hash and need none.
+export const VERSION = new URL(import.meta.url).searchParams.get('v') || '';
+export const bust = url => VERSION && !/^(blob|data):/.test(url) ? url + (url.includes('?') ? '&' : '?') + 'v=' + VERSION : url;
+
 const cache = new Map();
 
 export async function fetchJSON(url) {
-  const r = await fetch(url, { cache: 'no-cache' });
+  const r = await fetch(bust(url), { cache: 'no-cache' });
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r.json();
 }
@@ -331,7 +337,7 @@ export async function loadMap(id, onProgress) {
   // and hundreds fail (white surfaces). Fetch them first, 12 at a time with retries, and hand the
   // loader blob URLs. Progress: textures (85 %), then the geometry.
   const base = `${paths.base}maps/`;
-  const json = await (await fetch(`${base}${id}.gltf`)).json();
+  const json = await (await fetch(bust(`${base}${id}.gltf`))).json();
   const uris = [...new Set((json.images || []).map(im => im.uri).filter(Boolean))];
   const blobs = new Map();
   let done = 0;
@@ -348,7 +354,7 @@ export async function loadMap(id, onProgress) {
   const queue = [...uris];
   await Promise.all([...Array(12)].map(async () => { while (queue.length) await one(queue.shift()) }));
   const mgr = new THREE.LoadingManager();
-  mgr.setURLModifier(url => { const k = url.slice(url.indexOf('tex/')); return url.includes('tex/') && blobs.has(k) ? blobs.get(k) : url });
+  mgr.setURLModifier(url => { const k = url.slice(url.indexOf('tex/')); return url.includes('tex/') && blobs.has(k) ? blobs.get(k) : bust(url) });
   const gltf = await new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder).parseAsync(JSON.stringify(json), base);
   for (const u of blobs.values()) URL.revokeObjectURL(u);
   onProgress?.(1);
@@ -398,7 +404,7 @@ export async function loadMap(id, onProgress) {
   for (const m of skyMeshes) m.removeFromParent();
   skyMeshes.length = 0;
   if (meta.skyImage) {                                  // BO2: cube unwrapped by tools/bo2_sky.py
-    const t = new THREE.TextureLoader().load(`${paths.base}${meta.skyImage}`);
+    const t = new THREE.TextureLoader().load(bust(`${paths.base}${meta.skyImage}`));
     t.colorSpace = THREE.SRGBColorSpace;
     t.flipY = false;                                    // same convention as the glTF sky textures
     skyMeshes.push(makeSky(t, meta.skyBoost ?? 1));
@@ -515,13 +521,19 @@ export function cull(entry, pos) {
 // drawn unlit: texture x colour x scale. Glowing materials keep their emissive path.
 function useBake(root, baked, glowMats) {
   const glow = new Set(glowMats);
+  let decalN = 0;
   const cache = new Map();
   root.traverse(o => {
     if (!o.isMesh) return;
     const lit = !!o.geometry.attributes.color || !!o.instanceColor;
     const conv = m => {
       if (!tune.bake) { m.vertexColors = false; if (o.instanceColor) o.instanceColor = null; return m }
-      if (glow.has(m)) return m;
+      // a lamp, neon or flame whose glow IS its colour map stays a glowing material. A surface with
+      // its own glow mask (embers in burnt wood, a gauge on the power switch) is lit like the rest
+      // and only its mask glows: kept as a standard material it had no light at all (black) apart
+      // from the mask
+      const maskGlow = glow.has(m) && m.map && m.emissiveMap && m.emissiveMap !== m.map && m.blending === THREE.NormalBlending;
+      if (glow.has(m) && !maskGlow) return m;
       const key = m.uuid + lit + !!o.geometry.attributes._BAKE_PX + !!o.geometry.attributes._layer_weights;
       if (!cache.has(key)) {
         const b = new THREE.MeshBasicMaterial({
@@ -534,28 +546,39 @@ function useBake(root, baked, glowMats) {
         // multiply decals darken what is under them: their own colour must stay unlit
         if (m.blending === THREE.MultiplyBlending) { b.color.copy(m.color); b.vertexColors = false }
         // self-lit cards (chalk wallbuys glow in game): unlit, a little hot for the bloom
-        if (m.userData.emissive) { b.color.copy(m.color).multiplyScalar(0.9); b.vertexColors = false }
+        if (m.userData.emissive && !maskGlow) { b.color.copy(m.color).multiplyScalar(0.9); b.vertexColors = false }
+        if (maskGlow) {
+          b.userData.glow = m.userData.glow; b.emissiveIntensity = m.emissiveIntensity;
+          const gi = glowMats.indexOf(m); if (gi >= 0) glowMats[gi] = b; else glowMats.push(b);   // the glow slider drives it
+        }
         // decals sit on the wall: pull them forward so they never fight with it
         if (m.userData.decal) { b.polygonOffset = true; b.polygonOffsetFactor = -2; b.polygonOffsetUnits = -2; b.depthWrite = false }
         // shader patches: instanced props read light from their ambient cube (picked by the
         // model-space normal); BO2 blended surfaces add their layers (own UVs, per-vertex weights)
-        const cube = !!o.geometry.attributes._BAKE_PX && !m.userData.emissive;
+        const cube = !!o.geometry.attributes._BAKE_PX && (!m.userData.emissive || maskGlow);
         const layers = m.userData.layers && o.geometry.attributes._layer_weights ? m.userData.layers : null;
         const lmaps = layers ? [m.emissiveMap, m.aoMap, m.metalnessMap].slice(0, layers.length) : [];
-        // BO3 reveal blends: the layer shows where its grey mask is above 1 - vertex alpha
-        const reveal = m.userData.reveal && m.aoMap && b.vertexColors ? m.aoMap : null;
+        // BO3 reveal blends: the layer shows where its grey mask is above 1 - vertex alpha (the mask
+        // is read with the colour map's UVs: a reveal material without a colour map is left as is,
+        // or its shader fails to compile)
+        const reveal = m.userData.reveal && m.aoMap && b.vertexColors && b.map ? m.aoMap : null;
+        // reveal decals with no colour map (wet puddles: gloss/normal only, the export's albedo is
+        // the identity normal map): nothing we can draw, and drawn as is they are black slabs
+        if (m.userData.reveal && m.userData.decal && !b.map) b.visible = false;
         for (const t of lmaps) if (t && t.colorSpace !== THREE.SRGBColorSpace) { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true }
         // lit surfaces: the map's exposure (atmo.tone) scales their colour, and a soft roll-off keeps
         // them under the bloom threshold: only real lights bloom, not white snow or a hot wall
-        const surf = !m.userData.emissive && m.blending !== THREE.MultiplyBlending;
+        const surf = (!m.userData.emissive || maskGlow) && m.blending !== THREE.MultiplyBlending;
         if (surf) { b.userData.base = b.color.clone(); b.userData.surface = true }
-        if (cube || layers || reveal || surf) {
+        if (cube || layers || reveal || surf || maskGlow) {
           b.onBeforeCompile = sh => {
             let vd = '', vb = '', fd = '', fb = '', fc = '';
             if (reveal) {
+              // coverage = the colour map's own alpha (peeled paint has holes) x the reveal
+              // threshold (vColor.a is the threshold here, not an opacity)
               sh.uniforms.revealMap = { value: reveal };
               fd += 'uniform sampler2D revealMap;\n';
-              fc += `{ float th = 1.0 - vColor.a; diffuseColor.a = smoothstep(th - 0.06, th + 0.06, texture2D(revealMap, vMapUv).r); }\n`;
+              fc += `{ float th = 1.0 - vColor.a; diffuseColor.a = texture2D(map, vMapUv).a * smoothstep(th - 0.06, th + 0.06, texture2D(revealMap, vMapUv).r); }\n`;
             }
             if (cube) {
               vd += 'attribute vec3 _BAKE_PX, _BAKE_NX, _BAKE_PY, _BAKE_NY, _BAKE_PZ, _BAKE_NZ;\n';
@@ -588,15 +611,32 @@ function useBake(root, baked, glowMats) {
                 if (mx > 0.7) outgoingLight *= (0.7 + 0.22 * (1.0 - exp(-(mx - 0.7) / 0.22))) / mx;
               }
               #include <opaque_fragment>`);
+            if (maskGlow) {
+              sh.uniforms.glowMap = { value: m.emissiveMap };
+              sh.uniforms.glowCol = { value: m.emissive };
+              sh.uniforms.glowI = { get value() { return b.emissiveIntensity ?? 1 } };
+              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D glowMap; uniform vec3 glowCol; uniform float glowI;\n')
+                .replace('#include <opaque_fragment>', 'outgoingLight += texture2D(glowMap, vMapUv).rgb * glowCol * glowI;\n#include <opaque_fragment>');
+            }
           };
-          b.customProgramCacheKey = () => `bake${cube ? 'C' : ''}${layers ? layers.join('') : ''}${reveal ? 'R' : ''}${surf ? 'S' : ''}`;
+          b.customProgramCacheKey = () => `bake${cube ? 'C' : ''}${layers ? layers.join('') : ''}${reveal ? 'R' : ''}${surf ? 'S' : ''}${maskGlow ? 'G' : ''}`;
         }
         cache.set(key, b);
       }
       return cache.get(key);
     };
+    const mm = [].concat(o.material)[0];
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     o.castShadow = o.receiveShadow = false;
+    // blended wall layers (reveal blends, grime, decals) stack on the same surface: sorted by
+    // distance like other transparent things, their order flipped with the camera position and
+    // a whole layer popped in or out. Draw them in a fixed order instead: blend layers first,
+    // then real decals, then chalk and glowing cards, each in file order.
+    if (mm?.transparent && (mm.userData?.decal || mm.userData?.reveal || mm.userData?.multiply || /^world/.test(o.name))) {
+      decalN++;
+      const tier = /chalk/.test(mm.name) || mm.userData?.emissive ? 3 : /decal/.test(mm.name) ? 2 : 1;
+      o.renderOrder = tier + decalN * 1e-5;
+    }
   });
 }
 

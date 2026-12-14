@@ -5,19 +5,49 @@ import * as THREE from 'three';
 const CELL = 4;                         // grid cell (m)
 const NODE_R = 5;                       // path-node mode: walkable within this radius of a node
 const STEP = 0.9;                       // max height change accepted in one move (m)
+const SEAM = 0.25;                      // hairline gap between navmesh triangles, always crossed (m)
+const GAP = 0.7;                        // door frame / zone edge gap, crossed between two floors (m)
+
+function segDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l)) : 0;
+  return Math.hypot(px - ax - t * dx, pz - az - t * dz);
+}
 
 export function buildNav(entry) {
   if (entry.nav) return entry.nav;
   const grid = new Map();
   const add = (i, j, v) => { const k = i + ',' + j; let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(v) };
   let tris = 0;
-  for (const s of entry.meta.spawns) {
+  // the walk floor (meta.walk: every navmesh triangle of the player space, wider than the spawns,
+  // which stay well inside it) when the build wrote one; zones come from the nearest spawn
+  const w = entry.meta.walk;
+  const recs = w ? Array.from({ length: w.length / 9 }, (_, k) => ({ t: w.slice(k * 9, k * 9 + 9) })) : entry.meta.spawns;
+  if (w) {
+    // zone of a walk triangle = zone of the nearest spawn (same or neighbouring cell)
+    const sp = new Map();
+    for (const s of entry.meta.spawns) {
+      if (s.z == null) continue;
+      const t = s.t, c = t.length === 9 ? [(t[0] + t[3] + t[6]) / 3, (t[1] + t[4] + t[7]) / 3, (t[2] + t[5] + t[8]) / 3] : t;
+      const k = Math.floor(c[0] / CELL) + ',' + Math.floor(c[2] / CELL);
+      if (!sp.has(k)) sp.set(k, []);
+      sp.get(k).push([c, s.z]);
+    }
+    for (const r of recs) {
+      const t = r.t, c = [(t[0] + t[3] + t[6]) / 3, (t[1] + t[4] + t[7]) / 3, (t[2] + t[5] + t[8]) / 3];
+      const ci = Math.floor(c[0] / CELL), cj = Math.floor(c[2] / CELL);
+      let bd = Infinity;
+      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++)
+        for (const [p, z] of sp.get(i + ',' + j) || []) { const d = Math.hypot(p[0] - c[0], 2 * (p[1] - c[1]), p[2] - c[2]); if (d < bd) { bd = d; r.z = z } }
+    }
+  }
+  for (const s of recs) {
     const t = s.t;
     if (t.length === 9) {
       tris++;
       const xs = [t[0], t[3], t[6]], zs = [t[2], t[5], t[8]];
-      for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++)
-        for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) add(i, j, s);
+      for (let i = Math.floor((Math.min(...xs) - GAP) / CELL); i <= Math.floor((Math.max(...xs) + GAP) / CELL); i++)
+        for (let j = Math.floor((Math.min(...zs) - GAP) / CELL); j <= Math.floor((Math.max(...zs) + GAP) / CELL); j++) add(i, j, s);
     } else add(Math.floor(t[0] / CELL), Math.floor(t[2] / CELL), s);
   }
   entry.nav = { grid, tris: tris > 0 };
@@ -30,18 +60,42 @@ export function groundAt(nav, x, z, yRef) {
   const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
   let best = null, bestD = Infinity, hit = null;
   if (nav.tris) {
+    // points just outside the triangles: [distance, y, record, closest point x, z]
+    const near = [];
     for (const sp of nav.grid.get(ci + ',' + cj) || []) {
       const t = sp.t;
       const [ax, ay, az, bx, by, bz, cx, cy, cz] = t;
       const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
       if (Math.abs(d) < 1e-9) continue;
-      const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
-      const l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
-      const l3 = 1 - l1 - l2;
-      if (l1 < -0.02 || l2 < -0.02 || l3 < -0.02) continue;
+      let l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
+      let l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+      let l3 = 1 - l1 - l2;
+      if (l1 < 0 || l2 < 0 || l3 < 0) {
+        const e = Math.min(segDist(x, z, ax, az, bx, bz), segDist(x, z, bx, bz, cx, cz), segDist(x, z, cx, cz, ax, az));
+        if (e > GAP) continue;
+        l1 = Math.max(0, l1); l2 = Math.max(0, l2); l3 = Math.max(0, l3);
+        const s = l1 + l2 + l3; l1 /= s; l2 /= s; l3 /= s;
+        near.push([e, l1 * ay + l2 * by + l3 * cy, sp, l1 * ax + l2 * bx + l3 * cx, l1 * az + l2 * bz + l3 * cz]);
+        continue;
+      }
       const y = l1 * ay + l2 * by + l3 * cy;
       const dy = Math.abs(y - yRef);
       if (dy < bestD) { bestD = dy; best = y; hit = sp }
+    }
+    // in a gap: navmesh polygons leave hairline seams (SEAM, always crossed), and door frames,
+    // thresholds and zone edges leave gaps up to GAP: crossed only when walkable floor lies on
+    // both sides of the point (closest points in opposite directions), so it never lets the
+    // player walk off a floor edge or into a wall
+    if (best == null && near.length) {
+      for (const [e, y, sp, px, pz] of near) {
+        let ok = e <= SEAM;
+        if (!ok) for (const [e2, y2, , qx, qz] of near) {
+          if (e2 <= GAP && Math.abs(y2 - y) < 0.5 && (px - x) * (qx - x) + (pz - z) * (qz - z) < 0) { ok = true; break }
+        }
+        if (!ok) continue;
+        const dy = Math.abs(y - yRef);
+        if (dy < bestD) { bestD = dy; best = y; hit = sp }
+      }
     }
     if (bestD > STEP) return null;
     nav.hit = hit;

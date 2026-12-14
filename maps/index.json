@@ -456,6 +456,180 @@
     ]
   },
   {
+    "id": "zm_asylum",
+    "name": "Verrückt",
+    "game": "BO3",
+    "origin": "World at War",
+    "atmo": {
+      "background": "#3a4658",
+      "fog": [
+        "#3a4658",
+        0.014
+      ],
+      "hemi": [
+        "#5d7394",
+        "#1b1612",
+        0.9
+      ],
+      "key": [
+        "#9fb4d8",
+        1.0,
+        [
+          0.35,
+          1,
+          0.45
+        ]
+      ],
+      "useSun": false,
+      "exposure": 1.0,
+      "lights": 8,
+      "grade": [
+        0.92,
+        1.05,
+        1.0
+      ],
+      "tint": [
+        "#2c3a52",
+        0.1,
+        "soft-light"
+      ],
+      "glow": 1.5,
+      "bloom": 0.5,
+      "halos": 0.5
+    },
+    "bake": {
+      "sky": "#4a5468",
+      "skyI": 1.0,
+      "sun": 3.5,
+      "light": 1,
+      "bounce": 0.8,
+      "target": 1.5,
+      "rays": 24,
+      "maxEdge": 0.9,
+      "floorColor": "#5a5048",
+      "sunColor": "#a9bde0",
+      "sunDir": "sky",
+      "range": 1.5,
+      "subdivBudget": 1500000
+    },
+    "sky": {
+      "yaw": 180,
+      "flip": false
+    },
+    "districts": [
+      {
+        "match": "west_downstairs|west2_downstairs",
+        "name": "Start Rooms"
+      },
+      {
+        "match": "kitchen",
+        "name": "Kitchen"
+      },
+      {
+        "match": "power",
+        "name": "Power Room"
+      },
+      {
+        "match": "north",
+        "name": "North Wing"
+      },
+      {
+        "match": "south",
+        "name": "South Wing"
+      },
+      {
+        "match": ".",
+        "name": null
+      }
+    ],
+    "walkIslands": true
+  },
+  {
+    "id": "zm_sumpf",
+    "name": "Shi No Numa",
+    "game": "BO3",
+    "origin": "World at War",
+    "atmo": {
+      "background": "#3a4658",
+      "fog": [
+        "#3a4658",
+        0.014
+      ],
+      "hemi": [
+        "#5d7394",
+        "#1b1612",
+        0.9
+      ],
+      "key": [
+        "#9fb4d8",
+        1.0,
+        [
+          0.35,
+          1,
+          0.45
+        ]
+      ],
+      "useSun": false,
+      "exposure": 1.0,
+      "lights": 8,
+      "grade": [
+        0.92,
+        1.05,
+        1.0
+      ],
+      "tint": [
+        "#2c3a52",
+        0.1,
+        "soft-light"
+      ],
+      "glow": 1.5,
+      "bloom": 0.5,
+      "halos": 0.5,
+      "tone": {
+        "exposure": 1.2,
+        "gamma": 0.747,
+        "sat": 1.15,
+        "warm": -0.158,
+        "green": 0.102,
+        "lift": 0.069
+      }
+    },
+    "bake": {
+      "sky": "#3b4a66",
+      "skyI": 0.35,
+      "sun": 3.5,
+      "light": 1,
+      "bounce": 0.5,
+      "target": 1.5,
+      "rays": 24,
+      "maxEdge": 0.9,
+      "floorColor": "#39404d",
+      "sunColor": "#a9bde0",
+      "sunDir": "sky",
+      "range": 1.5,
+      "game": {
+        "gameTarget": 0.1,
+        "sun": 0.6
+      }
+    },
+    "sky": {
+      "yaw": 180,
+      "flip": false,
+      "boost": 0.55
+    },
+    "zoneMatch": "outside|building",
+    "districts": [
+      {
+        "match": "center_building",
+        "name": "Main Hut"
+      },
+      {
+        "match": ".",
+        "name": null
+      }
+    ]
+  },
+  {
     "id": "zm_zod",
     "name": "Shadows of Evil",
     "game": "BO3",
