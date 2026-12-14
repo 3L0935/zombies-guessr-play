@@ -13,6 +13,7 @@ const STR = {
     lead: 'You come to somewhere on a Treyarch zombies map. Look around, then pin where you stand.',
     play: 'Play 5 rounds', round: 'Round', score: 'Score', quit: 'Quit',
     hint: 'Drag to look around, scroll to zoom', loading: 'Loading the map',
+    hintTouch: 'Drag to look around, pinch to zoom', openMap: 'Map', pinOnMap: 'Your pin', closeMap: 'Fold the map',
     hintFree: 'Click to take the mouse, WASD to move, click to walk to the crosshair, Esc to let go',
     hintFreeTouch: 'Drag to look, tap the floor to walk there',
     modeStatic: 'Static', modeStaticSub: 'Look around from where you stand',
@@ -31,6 +32,7 @@ const STR = {
     lead: "Tu reprends conscience quelque part sur une map zombies de Treyarch. Regarde autour, puis place ton pin là où tu es.",
     play: 'Jouer 5 manches', round: 'Manche', score: 'Score', quit: 'Quitter',
     hint: 'Glisse pour regarder, molette pour zoomer', loading: 'Chargement de la map',
+    hintTouch: 'Glisse pour regarder, pince pour zoomer', openMap: 'Carte', pinOnMap: 'Ton pin', closeMap: 'Replier la carte',
     hintFree: 'Clic pour prendre la souris, ZQSD pour bouger, clic pour marcher jusqu\'au viseur, Échap pour lâcher',
     hintFreeTouch: 'Glisse pour regarder, touche le sol pour y aller',
     modeStatic: 'Fixe', modeStaticSub: 'Tu regardes autour, sans bouger',
@@ -195,7 +197,15 @@ function backToStart() {
     dirty = true;
     $('#hint').classList.add('gone');
   };
+  // two fingers on the view: pinch to zoom (the wheel's job on touch screens)
+  const fingers = new Map();
+  let pinch = null;
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) };
   canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') {
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.size === 2) { pinch = { d: spread(), fov: look.fov }; drag = null; canvas.setPointerCapture(e.pointerId); return }
+    }
     if (e.button !== 0) return;
     if (mode.v === 'free' && fine) {
       if (!locked()) { canvas.requestPointerLock?.(); return }
@@ -206,6 +216,12 @@ function backToStart() {
     canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging');
   });
   canvas.addEventListener('pointermove', e => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && fingers.size === 2) {
+      look.fov = Math.max(25, Math.min(95, pinch.fov * pinch.d / Math.max(1, spread())));
+      dirty = true; $('#hint').classList.add('gone');
+      return;
+    }
     if (locked()) { turn(-e.movementX, -e.movementY, 0.0022 * (look.fov / 75)); return }
     if (!drag) return;
     // static: grab the panorama (GeoGuessr style); free: the view follows the finger like a camera
@@ -214,6 +230,8 @@ function backToStart() {
     drag.x = e.clientX; drag.y = e.clientY;
   });
   const end = e => {
+    fingers.delete(e.pointerId);
+    if (pinch) { if (fingers.size < 2) pinch = null; drag = null; canvas.classList.remove('dragging'); return }
     // a tap without drag in free mode (touch): walk to that point
     if (drag && mode.v === 'free' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) {
       const r = canvas.getBoundingClientRect();
@@ -266,7 +284,12 @@ class MiniMap {
     this.v = { s: 1, x: 0, y: 0 };
     this.pins = []; this.labels = [];
     this.img.addEventListener('load', () => (this.keep ? this.apply() : this.fit()));
-    new ResizeObserver(() => this.fit()).observe(box);
+    // refit on a real size change only: folding the map sheet away and back keeps the view
+    new ResizeObserver(() => {
+      const w = box.clientWidth, h = box.clientHeight;
+      if (!w || (w === this.fw && h === this.fh && !this.needFit)) return;
+      this.fw = w; this.fh = h; this.fit();
+    }).observe(box);
     this.controls();
     this.bindInput();
   }
@@ -278,7 +301,8 @@ class MiniMap {
   }
   fit() {
     const W0 = this.box.clientWidth, H0 = this.box.clientHeight;
-    if (!W0 || !this.aspect) return;
+    if (!W0 || !this.aspect) { this.needFit = !W0; return }      // folded away: fit when shown
+    this.needFit = false;
     const a = this.aspect;
     this.bw = W0 / H0 > a ? H0 * a : W0;
     this.bh = this.bw / a;
@@ -302,6 +326,7 @@ class MiniMap {
     this.apply();
   }
   apply() {
+    if (!this.box.clientWidth) { this.needFit = true; return }
     this.clamp();
     this.inner.style.transform = `translate(${this.v.x}px,${this.v.y}px) scale(${this.v.s})`;
     this.box.classList.toggle('zoomed', this.v.s > 1.01);
@@ -497,6 +522,27 @@ function renderFloorTabs(el, m, active, onPick) {
   })));
 }
 
+/* touch / small screens: the guess map is a full-screen sheet, folded behind a button. Android's
+   back gesture folds it (history entry) instead of leaving the game. */
+function openSheet() {
+  if (document.body.classList.contains('map-open')) return;
+  document.body.classList.add('map-open');
+  $('#mapFab').setAttribute('aria-expanded', 'true');
+  history.pushState({ zgMap: true }, '');
+  $('#guessClose').focus({ preventScroll: true });
+}
+function closeSheet(fromHistory = false) {
+  if (!document.body.classList.contains('map-open')) return;
+  document.body.classList.remove('map-open');
+  closePicker();
+  $('#mapFab').setAttribute('aria-expanded', 'false');
+  if (!fromHistory && history.state?.zgMap) history.back();
+}
+$('#mapFab').addEventListener('click', openSheet);
+$('#guessClose').addEventListener('click', () => { closeSheet(); $('#mapFab').focus({ preventScroll: true }) });
+addEventListener('popstate', () => closeSheet(true));
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('map-open') && $('#pickerList').hidden) closeSheet() });
+
 async function paintGuess() {
   const m = await meta(pick.map);
   guessMap.show(m.minimap.images[pick.floor], rectAspect(m), floorLabels(m, pick.floor));
@@ -506,6 +552,8 @@ async function paintGuess() {
   btn.disabled = !ok;
   btn.textContent = ok ? t('guess') : t('placePin');
   if (ok) $('#guess').classList.add('pinned');
+  $('#mapFab').classList.toggle('pinned', ok);
+  $('#mapFabLabel').textContent = t(ok ? 'pinOnMap' : 'openMap');
 }
 
 /* ---------------- rounds ---------------- */
@@ -531,6 +579,7 @@ async function startRound() {
   const r = game.rounds[game.i];
   $('#roundV').textContent = `${game.i + 1} / ${ROUNDS}`;
   $('#guess').classList.remove('pinned');
+  closeSheet();
   $('#hint').classList.remove('gone');
   $('#loading').hidden = false;
   $('#loadBar').style.width = '0%';
@@ -597,6 +646,7 @@ async function submitGuess() {
     pts = W.scoreFor(truth, dist);
   }
   r.pts = pts; r.dist = dist; r.guess = { ...pick };
+  closeSheet();
   game.total += pts;
   $('#scoreV').textContent = game.total.toLocaleString();
   showResult(r, truth, wrongFloor);
@@ -648,7 +698,8 @@ function setMode(v) {
   localStorage.setItem('zg-mode', v);
   for (const b of document.querySelectorAll('#modes [role=radio]')) b.setAttribute('aria-checked', String(b.dataset.mode === v));
   document.body.classList.toggle('free', v === 'free');
-  $('#hint').textContent = t(v === 'free' ? (matchMedia('(pointer:fine)').matches ? 'hintFree' : 'hintFreeTouch') : 'hint');
+  const fine = matchMedia('(pointer:fine)').matches;
+  $('#hint').textContent = t(v === 'free' ? (fine ? 'hintFree' : 'hintFreeTouch') : (fine ? 'hint' : 'hintTouch'));
   if (v !== 'free') document.exitPointerLock?.();
 }
 for (const b of document.querySelectorAll('#modes [role=radio]')) {
@@ -712,7 +763,7 @@ $('#play').addEventListener('click', startGame);
 $('#guessBtn').addEventListener('click', submitGuess);
 $('#nextBtn').addEventListener('click', next);
 $('#againBtn').addEventListener('click', startGame);
-$('#quit').addEventListener('click', () => show('#home'));
+$('#quit').addEventListener('click', () => { closeSheet(); show('#home') });
 addEventListener('keydown', e => {
   if (e.key === ' ' && !$('#hud').hidden && $('#result').hidden && !$('#guessBtn').disabled && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); submitGuess() }
 });

@@ -40,7 +40,7 @@
     <div class="stat"><span class="k" data-i18n="round">Round</span><span class="v" id="roundV">1 / 5</span></div>
     <div class="stat"><span class="k" data-i18n="score">Score</span><span class="v" id="scoreV">0</span></div>
     <div class="stat free-only"><span class="k" data-i18n="fromStart">From start</span><span class="v" id="fromV">0 m</span></div>
-    <button class="ghost free-only" id="backBtn" data-i18n="back">Back to start</button>
+    <button class="ghost free-only" id="backBtn" data-i18n-label="back" aria-label="Back to start"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4 2.5 7.5 6 11M3 7.5h7a3.5 3.5 0 0 1 0 7H8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="back">Back to start</span></button>
     <button class="ghost" id="quit" data-i18n="quit">Quit</button>
   </header>
 
@@ -59,6 +59,7 @@
         </button>
         <ul class="picker-list" id="pickerList" role="listbox" hidden></ul>
       </div>
+      <button class="guess-close" id="guessClose" type="button" data-i18n-label="closeMap" aria-label="Fold the map"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="floors" id="floors" role="tablist"></div>
     </div>
     <div class="minimap" id="minimap">
@@ -69,6 +70,12 @@
     </div>
     <button class="cta guess-btn" id="guessBtn" disabled data-i18n="placePin">Place your pin on the map</button>
   </aside>
+
+  <!-- touch / small screens: the map lives in a full-screen sheet behind this button -->
+  <button class="map-fab" id="mapFab" type="button" aria-controls="guess" aria-expanded="false">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5 7 3l6 2 4.5-2v12L13 17l-6-2-4.5 2zM7 3v12M13 5v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <span id="mapFabLabel" data-i18n="openMap">Map</span>
+  </button>
 
   <div class="loading" id="loading" hidden>
     <p class="loading-t" data-i18n="loading">Loading the map</p>

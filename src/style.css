@@ -171,7 +171,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acid);outl
 .free-only{display:none!important}
 .free .free-only{display:flex!important}
 .free .topbar #quit{margin-left:0}
-.topbar #backBtn{margin-left:auto}
+.topbar #backBtn{margin-left:auto;align-items:center;gap:7px}
+#backBtn svg{width:15px;height:15px;flex:none;display:none}
+/* touch-only controls: hidden on the desktop layout */
+.map-fab,.guess-close{display:none}
 .pad{position:absolute;left:16px;bottom:16px;flex-direction:column;gap:8px}
 .pad button{appearance:none;width:56px;height:56px;border-radius:50%;background:rgba(13,15,18,.72);border:1px solid var(--line);color:var(--bone);
   display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -195,3 +198,89 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acid);outl
 .tuner input[type=checkbox]{justify-self:start;accent-color:var(--ember)}
 .tuner output{font-variant-numeric:tabular-nums;text-align:right}
 .tuner button{appearance:none;width:100%;margin-top:10px;border:1px solid var(--line);background:var(--ink-3);border-radius:6px;padding:7px;color:var(--bone)}
+
+/* ---------- compact layout: touch screens, phones, short landscape windows ----------
+   The 3D view gets the whole screen. The guess map lives in a full-screen sheet opened from a
+   button at the thumb (bottom right) and folded away again; the menus scroll instead of
+   clipping. */
+@media (pointer:coarse),(max-width:760px),(max-height:520px){
+  :root{--safe-t:max(10px,env(safe-area-inset-top));--safe-b:max(12px,env(safe-area-inset-bottom));
+    --safe-l:max(10px,env(safe-area-inset-left));--safe-r:max(10px,env(safe-area-inset-right))}
+
+  /* menus: scroll, centred while they fit */
+  .home,.result,.end{display:flex;flex-direction:column;align-items:center;overflow-y:auto;overscroll-behavior:contain;
+    padding:calc(var(--safe-t) + 8px) var(--safe-r) calc(var(--safe-b) + 8px) var(--safe-l)}
+  .home-box,.result-box,.end-box{margin:auto 0;flex:none}
+  .home-box{width:min(560px,100%)}
+  .chips button{padding:9px 13px;font-size:15px}
+  .cta{min-height:52px}
+  #play{width:100%}
+
+  /* hud */
+  .topbar{top:var(--safe-t);left:var(--safe-l);right:var(--safe-r);gap:6px}
+  .stat{min-width:0;padding:4px 11px}
+  .stat .k{font-size:10px}
+  .stat .v{font-size:18px}
+  .ghost{min-height:42px;padding:8px 13px}
+  .topbar #backBtn{display:flex;padding:8px 11px}
+  #backBtn svg{display:block;width:18px;height:18px}
+  #backBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .hint{bottom:calc(var(--safe-b) + 74px);max-width:calc(100vw - 40px);text-align:center;font-size:13px}
+  .pad{left:var(--safe-l);bottom:var(--safe-b)}
+  .pad button{width:60px;height:60px}
+
+  .map-fab{display:flex;position:absolute;right:var(--safe-r);bottom:var(--safe-b);align-items:center;gap:9px;
+    appearance:none;min-height:56px;padding:0 20px 0 17px;border-radius:999px;border:1px solid rgba(232,222,204,.22);
+    background:rgba(13,15,18,.86);color:var(--bone);font-size:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+    box-shadow:0 10px 24px -10px rgba(0,0,0,.9),0 2px 6px rgba(0,0,0,.45);backdrop-filter:blur(8px)}
+  .map-fab svg{width:22px;height:22px;flex:none}
+  .map-fab:active{background:rgba(58,20,13,.9)}
+  /* a pin is down: the button turns into the way back to it */
+  .map-fab.pinned{background:var(--ember);border-color:var(--ember-hi);color:#fff8ef}
+  .map-open .map-fab,.map-open .hint,.map-open .pad{display:none!important}
+
+  /* the sheet */
+  .guess,.guess:hover,.guess.pinned,.guess:focus-within{display:none}
+  .map-open .guess{display:flex;position:fixed;inset:0;z-index:4;width:auto;opacity:1;gap:10px;border:0;border-radius:0;
+    padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);background:rgba(11,12,15,.97);backdrop-filter:none;box-shadow:none;
+    animation:sheet-in .28s cubic-bezier(.2,.8,.2,1)}
+  .map-open .guess .minimap{flex:1 1 auto;min-height:0;aspect-ratio:auto}
+  .guess-head{gap:8px}
+  .guess-close{display:grid;place-items:center;flex:none;width:46px;height:46px;appearance:none;border-radius:10px;
+    border:1px solid var(--line);background:var(--ink-3);color:var(--bone)}
+  .guess-close svg{width:20px;height:20px}
+  .picker-btn{min-height:46px;font-size:16px}
+  .picker-list{bottom:auto;top:calc(100% + 6px);max-height:min(60vh,420px)}
+  .picker-list li{padding:13px 12px;font-size:16px}
+  .floors button{padding:9px 14px;font-size:14px}
+  .mm-zoom button{width:44px;height:44px}
+  .mm-zoom svg{width:17px;height:17px}
+  .guess-btn{min-height:54px;font-size:16px}
+
+  /* result */
+  .result-box{gap:16px}
+  .result-side{gap:8px}
+}
+@keyframes sheet-in{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+
+/* phone held sideways: little height, room on the side */
+@media (orientation:landscape) and (max-height:520px){
+  .title{font-size:clamp(44px,15vh,72px)}
+  .lead{font-size:15px;margin:12px 0 16px}
+  .modes{margin-bottom:14px}
+  .modes button{padding:9px 12px}
+  .pool{margin-bottom:16px}
+
+  .map-open .guess{display:grid;grid-template-columns:minmax(0,1fr) min(280px,36vw);grid-template-rows:auto 1fr auto;column-gap:12px}
+  .map-open .guess .minimap{grid-column:1;grid-row:1 / 4}
+  .map-open .guess .guess-head{grid-column:2;grid-row:1;align-content:start}
+  .map-open .guess .guess-btn{grid-column:2;grid-row:3}
+
+  .result-box{grid-template-columns:minmax(0,1fr) min(240px,34vw);align-items:center}
+  .minimap.big{height:calc(100dvh - var(--safe-t) - var(--safe-b) - 50px)}
+  .res-pts{font-size:46px}
+  .res-line{font-size:17px}
+  .end-pts{font-size:60px;margin-bottom:12px}
+  .end-list li{padding:7px 0}
+}
+@media (prefers-reduced-motion:reduce){.map-open .guess{animation:none}}
