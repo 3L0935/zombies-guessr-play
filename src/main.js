@@ -1,8 +1,8 @@
 // Zombies Guessr: solo, 5 rounds. Pop on a map, look around, pin where you are.
 import * as THREE from 'three';
-import * as W from './world.js?v=d426a23-2612141802';
-import { mountTuner } from './tune.js?v=d426a23-2612141802';
-import * as Walk from './walk.js?v=d426a23-2612141802';
+import * as W from './world.js?v=300e190-2612171044';
+import { mountTuner } from './tune.js?v=300e190-2612171044';
+import * as Walk from './walk.js?v=300e190-2612171044';
 
 const $ = s => document.querySelector(s);
 const ROUNDS = 5;

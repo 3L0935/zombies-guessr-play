@@ -302,7 +302,12 @@
       "sunColor": "#fff0d8",
       "sunDir": "sky",
       "range": 1.5,
-      "subdivBudget": 1200000
+      "subdivBudget": 1200000,
+      "game": {
+        "gameTarget": 0.25,
+        "sun": 0.5,
+        "evClamp": false
+      }
     },
     "sky": {
       "yaw": 180,
@@ -510,7 +515,11 @@
       "sunColor": "#a9bde0",
       "sunDir": "sky",
       "range": 1.5,
-      "subdivBudget": 1500000
+      "subdivBudget": 1500000,
+      "game": {
+        "gameTarget": 0.6,
+        "sun": 1.5
+      }
     },
     "sky": {
       "yaw": 180,

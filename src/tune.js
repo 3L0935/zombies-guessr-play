@@ -1,7 +1,7 @@
 // Dev panel (?tune=1): live settings for the current map's look, with a copy-to-JSON button.
 // Only what changes the picture at runtime is here. Baked maps get their light from the bake
 // (maps/index.json > "bake", then rebuild): the dynamic-light sliders only show on unbaked maps.
-import * as W from './world.js?v=d426a23-2612141802';
+import * as W from './world.js?v=300e190-2612171044';
 
 export function mountTuner({ scene, renderer, getEntry, getAtmo, setDirty, camera, zone }) {
   const entry = getEntry();
